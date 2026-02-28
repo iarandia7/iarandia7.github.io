@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏠 Casa Brillante - Juego de Limpieza</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800&display=swap');
+
+  :root {
+    --sky: #87CEEB;
+    --grass: #5DBB63;
+    --wall: #F5E6C8;
+    --roof: #E8734A;
+    --window-blue: #AED6F1;
+    --dirty: #B8860B;
+    --clean: #FFD700;
+    --btn-green: #4CAF50;
+    --btn-red: #E53935;
+    --btn-blue: #1976D2;
+    --btn-purple: #7B1FA2;
+    --star-gold: #FFD700;
+    --shadow: rgba(0,0,0,0.15);
+    --floor1: #FDEBD0;
+    --floor2: #D5F5E3;
+    --floor3: #D6EAF8;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Nunito', sans-serif;
+    background: linear-gradient(180deg, #87CEEB 0%, #B0E0E6 40%, #5DBB63 40%, #3A9B42 100%);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+    padding: 10px;
+  }
+
+  h1 {
+    font-family: 'Fredoka One', cursive;
+    color: white;
+    font-size: clamp(1.8rem, 5vw, 3rem);
+    text-shadow: 3px 3px 0 #E8734A, 5px 5px 0 rgba(0,0,0,0.2);
+    margin: 10px 0 5px;
+    letter-spacing: 2px;
+    animation: bounce 2s ease-in-out infinite;
+  }
+
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+
+  /* HUD */
+  .hud {
+    display: flex;
+    gap: 15px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-bottom: 12px;
+  }
+
+  .hud-box {
+    background: white;
+    border-radius: 20px;
+    padding: 6px 18px;
+    font-weight: 800;
+    font-size: 1.1rem;
+    box-shadow: 0 4px 0 var(--shadow);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .stars-display span { color: var(--star-gold); font-size: 1.3rem; }
+
+  /* HOUSE */
+  .house-wrapper {
+    position: relative;
+    width: min(420px, 96vw);
+    margin: 0 auto;
+  }
+
+  /* Roof */
+  .roof {
+    width: 0;
+    height: 0;
+    border-left: 210px solid transparent;
+    border-right: 210px solid transparent;
+    border-bottom: 120px solid var(--roof);
+    position: relative;
+    margin: 0 auto;
+    filter: drop-shadow(0 -4px 6px rgba(0,0,0,0.2));
+  }
+
+  .roof::after {
+    content: '';
+    position: absolute;
+    top: 20px;
+    left: -180px;
+    width: 0; height: 0;
+    border-left: 180px solid transparent;
+    border-right: 180px solid transparent;
+    border-bottom: 100px solid #D4623A;
+  }
+
+  .chimney {
+    position: absolute;
+    top: -40px;
+    right: -60px;
+    width: 35px;
+    height: 55px;
+    background: #C0392B;
+    border-radius: 4px 4px 0 0;
+    box-shadow: inset -3px 0 6px rgba(0,0,0,0.2);
+  }
+
+  /* Floors */
+  .floor {
+    width: 100%;
+    border: 3px solid #D4A567;
+    position: relative;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+    overflow: hidden;
+  }
+
+  .floor:hover { transform: scale(1.01); }
+  .floor.active { box-shadow: 0 0 0 4px #FF6B35, 0 8px 20px rgba(0,0,0,0.3); z-index: 10; }
+
+  .floor-3 { background: var(--floor3); height: 130px; border-top-left-radius: 0; border-top-right-radius: 0; }
+  .floor-2 { background: var(--floor2); height: 130px; }
+  .floor-1 { background: var(--floor1); height: 160px; border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; }
+
+  .floor-label {
+    font-family: 'Fredoka One', cursive;
+    font-size: 0.85rem;
+    color: rgba(0,0,0,0.5);
+    position: absolute;
+    top: 5px;
+    left: 8px;
+  }
+
+  /* Dirt items */
+  .dirt-item {
+    position: absolute;
+    font-size: 1.9rem;
+    cursor: pointer;
+    transition: transform 0.2s, opacity 0.4s;
+    filter: drop-shadow(1px 1px 2px rgba(0,0,0,0.3));
+    user-select: none;
+    animation: wiggle 3s ease-in-out infinite;
+    z-index: 5;
+  }
+
+  .dirt-item:hover { transform: scale(1.3) rotate(-10deg); }
+  .dirt-item.cleaned { opacity: 0; pointer-events: none; transform: scale(2) translateY(-30px); }
+
+  @keyframes wiggle {
+    0%,100%{transform:rotate(-3deg);}
+    50%{transform:rotate(3deg);}
+  }
+
+  /* Windows */
+  .window {
+    position: absolute;
+    width: 45px;
+    height: 45px;
+    background: var(--window-blue);
+    border: 3px solid #D4A567;
+    border-radius: 6px 6px 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.3rem;
+  }
+
+  .window::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: #D4A567;
+  }
+  .window::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: #D4A567;
+  }
+
+  /* Door */
+  .door {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 55px;
+    height: 85px;
+    background: #8B4513;
+    border: 3px solid #5C2E00;
+    border-bottom: none;
+    border-radius: 30px 30px 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .door::after {
+    content: '🔑';
+    font-size: 1.1rem;
+    position: absolute;
+    right: 5px;
+    top: 40%;
+  }
+
+  /* MODALS */
+  .overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 15px;
+  }
+  .overlay.show { display: flex; }
+
+  .modal {
+    background: white;
+    border-radius: 24px;
+    padding: 28px;
+    max-width: 420px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+    animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    position: relative;
+  }
+
+  @keyframes popIn {
+    from { transform: scale(0.5) rotate(-5deg); opacity: 0; }
+    to { transform: scale(1) rotate(0); opacity: 1; }
+  }
+
+  .modal-icon { font-size: 3.5rem; margin-bottom: 10px; display: block; }
+  .modal h2 { font-family: 'Fredoka One', cursive; font-size: 1.8rem; margin-bottom: 10px; color: #333; }
+  .modal p { font-size: 1rem; color: #555; line-height: 1.5; margin-bottom: 18px; }
+
+  .btn-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+
+  .btn {
+    font-family: 'Fredoka One', cursive;
+    font-size: 1.1rem;
+    padding: 10px 22px;
+    border: none;
+    border-radius: 50px;
+    cursor: pointer;
+    box-shadow: 0 5px 0 rgba(0,0,0,0.2);
+    transition: transform 0.1s, box-shadow 0.1s;
+    color: white;
+  }
+
+  .btn:active { transform: translateY(4px); box-shadow: 0 1px 0 rgba(0,0,0,0.2); }
+  .btn-green { background: var(--btn-green); }
+  .btn-red { background: var(--btn-red); }
+  .btn-blue { background: var(--btn-blue); }
+  .btn-purple { background: var(--btn-purple); }
+  .btn-orange { background: #F57C00; }
+
+  /* Quiz options */
+  .quiz-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+
+  .quiz-opt {
+    font-family: 'Nunito', sans-serif;
+    font-weight: 800;
+    font-size: 0.95rem;
+    padding: 12px 8px;
+    border: 3px solid #ddd;
+    border-radius: 14px;
+    background: #f5f5f5;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .quiz-opt:hover { background: #e3f2fd; border-color: var(--btn-blue); transform: scale(1.03); }
+  .quiz-opt.correct { background: #c8e6c9; border-color: var(--btn-green); }
+  .quiz-opt.wrong { background: #ffcdd2; border-color: var(--btn-red); }
+
+  /* Progress bar */
+  .progress-wrap {
+    background: #eee;
+    border-radius: 50px;
+    height: 18px;
+    overflow: hidden;
+    margin: 8px 0;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+  }
+
+  .progress-bar {
+    height: 100%;
+    background: linear-gradient(90deg, #4CAF50, #8BC34A);
+    border-radius: 50px;
+    transition: width 0.5s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .progress-bar::after {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 60%;
+    height: 100%;
+    background: rgba(255,255,255,0.4);
+    animation: shine 2s ease-in-out infinite;
+  }
+
+  @keyframes shine { to { left: 150%; } }
+
+  /* Stars */
+  .star-rating { font-size: 2.5rem; letter-spacing: 5px; }
+
+  /* Confetti */
+  .confetti-piece {
+    position: fixed;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    animation: fall linear forwards;
+    z-index: 200;
+    pointer-events: none;
+  }
+
+  @keyframes fall {
+    0% { transform: translateY(-20px) rotate(0); opacity: 1; }
+    100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+  }
+
+  /* Particles */
+  .sparkle {
+    position: fixed;
+    font-size: 1.2rem;
+    pointer-events: none;
+    z-index: 150;
+    animation: sparkleAnim 0.8s ease-out forwards;
+  }
+
+  @keyframes sparkleAnim {
+    0% { transform: scale(0) translateY(0); opacity: 1; }
+    100% { transform: scale(1.5) translateY(-50px); opacity: 0; }
+  }
+
+  /* Challenge bar */
+  .challenge-hint {
+    font-size: 0.85rem;
+    background: #FFF3E0;
+    border: 2px dashed #FF9800;
+    border-radius: 12px;
+    padding: 8px 14px;
+    margin-top: 8px;
+    color: #E65100;
+    font-weight: 700;
+  }
+
+  /* Floor selector tab */
+  .floor-tab {
+    width: 100%;
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin: 10px 0 5px;
+  }
+
+  .floor-tab-btn {
+    font-family: 'Fredoka One', cursive;
+    padding: 6px 16px;
+    border-radius: 50px;
+    border: 3px solid white;
+    background: rgba(255,255,255,0.3);
+    color: white;
+    cursor: pointer;
+    font-size: 0.95rem;
+    transition: all 0.2s;
+  }
+
+  .floor-tab-btn.active { background: white; color: #E8734A; }
+  .floor-tab-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .lock-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.5rem;
+    z-index: 4;
+    border-radius: inherit;
+    cursor: not-allowed;
+  }
+
+  .clean-check {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    font-size: 1.5rem;
+    display: none;
+    animation: popIn 0.3s ease;
+  }
+
+  .hint-tooltip {
+    position: absolute;
+    background: #333;
+    color: white;
+    padding: 5px 10px;
+    border-radius: 10px;
+    font-size: 0.8rem;
+    white-space: nowrap;
+    bottom: 110%;
+    left: 50%;
+    transform: translateX(-50%);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+    z-index: 20;
+  }
+
+  .dirt-item:hover .hint-tooltip { opacity: 1; }
+
+  /* Responsive */
+  @media (max-width: 400px) {
+    .modal { padding: 18px; }
+    .modal h2 { font-size: 1.4rem; }
+    .quiz-options { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<h1>🏠 Casa Brillante ✨</h1>
+
+<div class="hud">
+  <div class="hud-box">⭐ <span id="scoreDisplay">0</span> pts</div>
+  <div class="hud-box stars-display">
+    <span id="starsDisplay">☆☆☆</span>
+  </div>
+  <div class="hud-box">🧹 <span id="cleanedDisplay">0</span>/<span id="totalDisplay">0</span></div>
+</div>
+
+<!-- Floor tabs -->
+<div class="floor-tab">
+  <button class="floor-tab-btn active" id="tab1" onclick="jumpToFloor(1)">🟠 Piso 1</button>
+  <button class="floor-tab-btn" id="tab2" onclick="jumpToFloor(2)" disabled>🟢 Piso 2</button>
+  <button class="floor-tab-btn" id="tab3" onclick="jumpToFloor(3)" disabled>🔵 Piso 3</button>
+</div>
+
+<div class="house-wrapper">
+  <!-- Roof -->
+  <div style="position:relative; width: min(420px,96vw); overflow:visible; height:130px; margin:0 auto;">
+    <div class="roof" style="position:absolute;top:10px;left:0;">
+      <div class="chimney"></div>
+    </div>
+    <div style="position:absolute;top:10px;left:0;right:0;text-align:center;padding-top:70px;font-size:2rem;">🏡</div>
+  </div>
+
+  <!-- Floor 3 -->
+  <div class="floor floor-3" id="floor3" onclick="handleFloorClick(3, event)">
+    <div class="lock-overlay" id="lock3">🔒</div>
+    <div class="floor-label">Piso 3 · Cuarto y Baño</div>
+    <div class="clean-check" id="check3">✅</div>
+    <!-- Windows -->
+    <div class="window" style="top:20px;left:40px;"></div>
+    <div class="window" style="top:20px;right:40px;"></div>
+    <!-- Dirt items floor 3 -->
+    <div class="dirt-item" id="d3_1" style="top:55px;left:80px;" data-floor="3" data-id="1">
+      🧦<div class="hint-tooltip">Recoge los calcetines</div>
+    </div>
+    <div class="dirt-item" id="d3_2" style="top:40px;left:160px;" data-floor="3" data-id="2">
+      🪥<div class="hint-tooltip">Guarda el cepillo</div>
+    </div>
+    <div class="dirt-item" id="d3_3" style="top:60px;right:70px;" data-floor="3" data-id="3">
+      💧<div class="hint-tooltip">Limpia el agua derramada</div>
+    </div>
+    <div class="dirt-item" id="d3_4" style="top:85px;left:110px;" data-floor="3" data-id="4">
+      🧴<div class="hint-tooltip">Ordena el champú</div>
+    </div>
+  </div>
+
+  <!-- Floor 2 -->
+  <div class="floor floor-2" id="floor2" onclick="handleFloorClick(2, event)">
+    <div class="lock-overlay" id="lock2">🔒</div>
+    <div class="floor-label">Piso 2 · Sala y Cocina</div>
+    <div class="clean-check" id="check2">✅</div>
+    <div class="window" style="top:20px;left:40px;"></div>
+    <div class="window" style="top:20px;right:40px;"></div>
+    <!-- Dirt items floor 2 -->
+    <div class="dirt-item" id="d2_1" style="top:50px;left:70px;" data-floor="2" data-id="1">
+      🍕<div class="hint-tooltip">Tira la pizza vieja</div>
+    </div>
+    <div class="dirt-item" id="d2_2" style="top:40px;left:175px;" data-floor="2" data-id="2">
+      📰<div class="hint-tooltip">Dobla el periódico</div>
+    </div>
+    <div class="dirt-item" id="d2_3" style="top:65px;right:65px;" data-floor="2" data-id="3">
+      🥤<div class="hint-tooltip">Recoge el vaso</div>
+    </div>
+    <div class="dirt-item" id="d2_4" style="top:85px;left:120px;" data-floor="2" data-id="4">
+      🐈<div class="hint-tooltip">Retira los juguetes del gato</div>
+    </div>
+  </div>
+
+  <!-- Floor 1 -->
+  <div class="floor floor-1" id="floor1" onclick="handleFloorClick(1, event)">
+    <div class="floor-label">Piso 1 · Entrada y Comedor</div>
+    <div class="clean-check" id="check1">✅</div>
+    <div class="window" style="top:20px;left:25px;"></div>
+    <div class="window" style="top:20px;right:25px;"></div>
+    <!-- Dirt items floor 1 -->
+    <div class="dirt-item" id="d1_1" style="top:55px;left:55px;" data-floor="1" data-id="1">
+      🥾<div class="hint-tooltip">Ordena los zapatos</div>
+    </div>
+    <div class="dirt-item" id="d1_2" style="top:40px;left:165px;" data-floor="1" data-id="2">
+      🍂<div class="hint-tooltip">Barre las hojas</div>
+    </div>
+    <div class="dirt-item" id="d1_3" style="top:65px;right:60px;" data-floor="1" data-id="3">
+      🧸<div class="hint-tooltip">Guarda el osito</div>
+    </div>
+    <div class="dirt-item" id="d1_4" style="top:95px;left:90px;" data-floor="1" data-id="4">
+      🍽️<div class="hint-tooltip">Lava el plato</div>
+    </div>
+    <div class="dirt-item" id="d1_5" style="top:100px;right:75px;" data-floor="1" data-id="5">
+      📦<div class="hint-tooltip">Guarda la caja</div>
+    </div>
+    <!-- Door -->
+    <div class="door"></div>
+  </div>
+</div>
+
+<!-- ==== MODALS ==== -->
+
+<!-- Welcome -->
+<div class="overlay show" id="welcomeModal">
+  <div class="modal">
+    <span class="modal-icon">🏠</span>
+    <h2>¡Bienvenido a Casa Brillante!</h2>
+    <p>La casa está muy desordenada. Tu misión es limpiar los <strong>3 pisos</strong>. Empieza por abajo y ve subiendo.<br><br>
+    ¡Toca los objetos sucios para limpiarlos, responde preguntas y gana estrellas! ⭐</p>
+    <div class="btn-row">
+      <button class="btn btn-green" onclick="closeModal('welcomeModal')">¡Jugar! 🎮</button>
+    </div>
+  </div>
+</div>
+
+<!-- Quiz -->
+<div class="overlay" id="quizModal">
+  <div class="modal">
+    <span class="modal-icon" id="quizIcon">🤔</span>
+    <h2 id="quizTitle">Pregunta</h2>
+    <p id="quizQ"></p>
+    <div class="quiz-options" id="quizOptions"></div>
+    <p id="quizFeedback" style="margin-top:12px;font-weight:800;font-size:1.1rem;min-height:28px;"></p>
+  </div>
+</div>
+
+<!-- Challenge -->
+<div class="overlay" id="challengeModal">
+  <div class="modal">
+    <span class="modal-icon" id="chalIcon">🎯</span>
+    <h2 id="chalTitle">¡Reto!</h2>
+    <p id="chalDesc"></p>
+    <div class="progress-wrap" id="chalProgressWrap" style="display:none;">
+      <div class="progress-bar" id="chalProgress" style="width:0%"></div>
+    </div>
+    <div class="btn-row" id="chalBtns"></div>
+  </div>
+</div>
+
+<!-- Floor Clear -->
+<div class="overlay" id="floorClearModal">
+  <div class="modal">
+    <span class="modal-icon" id="fcIcon">🎉</span>
+    <h2 id="fcTitle">¡Piso limpio!</h2>
+    <p id="fcMsg"></p>
+    <div class="star-rating" id="fcStars">⭐⭐⭐</div>
+    <br>
+    <div class="btn-row">
+      <button class="btn btn-green" id="fcBtn" onclick="nextFloor()">Subir al siguiente piso ⬆️</button>
+    </div>
+  </div>
+</div>
+
+<!-- Game Complete -->
+<div class="overlay" id="gameWinModal">
+  <div class="modal">
+    <span class="modal-icon">🏆</span>
+    <h2>¡Casa Brillante!</h2>
+    <p id="winMsg">¡Limpiaste toda la casa! Eres un súper limpiador.</p>
+    <div class="star-rating" id="winStars">⭐⭐⭐</div>
+    <br>
+    <div class="btn-row">
+      <button class="btn btn-purple" onclick="restartGame()">🔄 Jugar de nuevo</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===================== DATA =====================
+const floorData = {
+  1: {
+    name: 'Piso 1 · Entrada y Comedor',
+    items: ['d1_1','d1_2','d1_3','d1_4','d1_5'],
+    color: '#F57C00',
+    icon: '🚪',
+    clearMsg: '¡La entrada y el comedor quedaron perfectos! Ahora sube al piso 2.',
+    quiz: [
+      { q:'¿Qué usamos para barrer el suelo?', opts:['Escoba 🧹','Tenedor 🍴','Lápiz ✏️','Pelota ⚽'], ans:0, icon:'🧹' },
+      { q:'¿Dónde ponemos la basura?', opts:['En el suelo','En el cubo de basura 🗑️','En la cama','En el refrigerador'], ans:1, icon:'🗑️' },
+      { q:'¿Con qué lavamos los platos?', opts:['Jabón y agua 🫧','Pintura','Arena','Jugo de naranja'], ans:0, icon:'🫧' },
+      { q:'¿Qué hacemos primero: barrer o fregar?', opts:['Fregar primero','Barrer primero 🧹','Da igual','Ninguno'], ans:1, icon:'🤔' },
+      { q:'¿Cuántas veces al día debemos ordenar?', opts:['Nunca','Solo los domingos','Al menos una vez al día ✅','Solo cuando llueve'], ans:2, icon:'📅' },
+    ],
+    challenges: [
+      { type:'sort', icon:'🥾', title:'¡Ordena los zapatos!', desc:'Los zapatos están mezclados. ¿Cuál va en el zapatero primero?', opts:['El más grande 👟','El izquierdo 👞','El más sucio','El favorito'], correctIdx:0, pts:30, successMsg:'¡Correcto! El orden empieza por el más grande.' },
+    ]
+  },
+  2: {
+    name: 'Piso 2 · Sala y Cocina',
+    items: ['d2_1','d2_2','d2_3','d2_4'],
+    color: '#388E3C',
+    icon: '🛋️',
+    clearMsg: '¡La sala y la cocina están impecables! Solo falta el último piso.',
+    quiz: [
+      { q:'¿Qué hacemos con la comida que sobra?', opts:['La tiramos al suelo','La guardamos en el refrigerador 🧊','La dejamos en la mesa','La damos al perro siempre'], ans:1, icon:'🧊' },
+      { q:'¿Con qué limpiamos la mesa?', opts:['Un trapo húmedo 🧻','Agua sin nada','El pie','Pintura'], ans:0, icon:'🧻' },
+      { q:'¿Cada cuánto debemos lavar los vasos?', opts:['Nunca','Cada año','Después de usarlos ✅','Solo si están muy sucios'], ans:2, icon:'🥤' },
+      { q:'¿Por qué organizamos la sala?', opts:['Para que se vea bonita y sea segura ✅','Para esconder cosas','Porque lo dice el perro','Sin razón'], ans:0, icon:'🛋️' },
+    ],
+    challenges: [
+      { type:'sort', icon:'🍕', title:'¡Clasifica la basura!', desc:'Hay basura mezclada. ¿Qué va al contenedor de orgánicos?', opts:['La caja de cartón 📦','Las cascaras de fruta 🍊','La botella de vidrio 🫙','La lata de aluminio 🥫'], correctIdx:1, pts:35, successMsg:'¡Genial! Los restos de comida van al contenedor orgánico.' },
+    ]
+  },
+  3: {
+    name: 'Piso 3 · Cuarto y Baño',
+    items: ['d3_1','d3_2','d3_3','d3_4'],
+    color: '#1565C0',
+    icon: '🛁',
+    clearMsg: '¡El cuarto y el baño están brillando! ¡Misión cumplida!',
+    quiz: [
+      { q:'¿Cuántas veces al día debemos lavarnos los dientes?', opts:['Una vez','Dos veces 🦷','Nunca','Solo los fines de semana'], ans:1, icon:'🪥' },
+      { q:'¿Para qué sirve el desagüe del baño?', opts:['Para jugar','Para que salga el agua sucia 🌊','Para guardar jabón','Para decorar'], ans:1, icon:'🌊' },
+      { q:'¿Qué hacemos con las toallas mojadas?', opts:['Las tiramos al suelo','Las colgamos para que se sequen ✅','Las metemos en el cajón','Las dejamos en la bañera'], ans:1, icon:'🛁' },
+      { q:'¿Cómo dejamos el baño después de usarlo?', opts:['Igual que estaba','Más limpio que como lo encontramos ✅','Sin importar el estado','Solo cerramos la puerta'], ans:1, icon:'🚿' },
+    ],
+    challenges: [
+      { type:'sort', icon:'🧴', title:'¡Ordena los productos del baño!', desc:'¿Cuál de estos debemos guardar bien cerrado para evitar accidentes?', opts:['La esponja 🧽','Los productos de limpieza 🧴 ✅','La toalla','El jabón de manos'], correctIdx:1, pts:40, successMsg:'¡Muy bien! Los productos de limpieza deben guardarse bien cerrados y fuera del alcance de los niños pequeños.' },
+    ]
+  }
+};
+
+// ===================== STATE =====================
+let score = 0;
+let currentFloor = 1;
+let floorsUnlocked = 1;
+let cleanedPerFloor = { 1: new Set(), 2: new Set(), 3: new Set() };
+let pendingDirtId = null;
+let pendingDirtFloor = null;
+let quizQueue = [];
+let challengeDone = { 1: false, 2: false, 3: false };
+
+function totalItems(fl) { return floorData[fl].items.length; }
+function totalAllItems() { return Object.values(floorData).reduce((a,f)=>a+f.items.length,0); }
+function totalCleaned() { return Object.values(cleanedPerFloor).reduce((a,s)=>a+s.size,0); }
+function floorCleaned(fl) { return cleanedPerFloor[fl].size >= totalItems(fl); }
+
+// ===================== UTILS =====================
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+function showModal(id) { document.getElementById(id).classList.add('show'); }
+
+function updateHUD() {
+  document.getElementById('scoreDisplay').textContent = score;
+  const cleaned = totalCleaned();
+  const total = totalAllItems();
+  document.getElementById('cleanedDisplay').textContent = cleaned;
+  document.getElementById('totalDisplay').textContent = total;
+  const pct = total > 0 ? cleaned / total : 0;
+  let stars = '☆☆☆';
+  if (pct >= 0.33) stars = '⭐☆☆';
+  if (pct >= 0.66) stars = '⭐⭐☆';
+  if (pct >= 1.0) stars = '⭐⭐⭐';
+  document.getElementById('starsDisplay').textContent = stars;
+}
+
+function spawnSparkle(x, y) {
+  const emojis = ['✨','💫','⭐','🌟','🎉'];
+  for (let i = 0; i < 3; i++) {
+    const el = document.createElement('div');
+    el.className = 'sparkle';
+    el.textContent = emojis[Math.floor(Math.random()*emojis.length)];
+    el.style.left = (x + (Math.random()-0.5)*60) + 'px';
+    el.style.top = (y + (Math.random()-0.5)*40) + 'px';
+    document.body.appendChild(el);
+    setTimeout(()=>el.remove(), 900);
+  }
+}
+
+function launchConfetti() {
+  const colors = ['#FF6B35','#FFD700','#4CAF50','#1976D2','#E91E63','#9C27B0'];
+  for (let i = 0; i < 55; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti-piece';
+    c.style.left = Math.random()*100 + 'vw';
+    c.style.top = '-15px';
+    c.style.background = colors[Math.floor(Math.random()*colors.length)];
+    c.style.animationDuration = (1.5+Math.random()*2) + 's';
+    c.style.animationDelay = (Math.random()*1) + 's';
+    c.style.transform = `rotate(${Math.random()*360}deg)`;
+    document.body.appendChild(c);
+    setTimeout(()=>c.remove(), 4000);
+  }
+}
+
+// ===================== FLOOR NAVIGATION =====================
+function jumpToFloor(fl) {
+  if (fl > floorsUnlocked) return;
+  currentFloor = fl;
+  [1,2,3].forEach(f => {
+    document.getElementById('tab'+f).classList.toggle('active', f===fl);
+    document.getElementById('floor'+f).classList.toggle('active', f===fl);
+  });
+}
+
+// ===================== CLICK HANDLER =====================
+function handleFloorClick(fl, event) {
+  if (fl > floorsUnlocked) {
+    showChallenge_locked(fl);
+    return;
+  }
+  // Find which dirt item was clicked
+  let el = event.target;
+  while (el && !el.classList.contains('dirt-item')) {
+    el = el.parentElement;
+  }
+  if (!el || el.classList.contains('cleaned')) return;
+
+  const dId = el.dataset.id;
+  const key = fl + '_' + dId;
+
+  pendingDirtId = el.id;
+  pendingDirtFloor = fl;
+
+  // Decide what happens: quiz or direct clean
+  const flQuiz = floorData[fl].quiz;
+  const cleaned = cleanedPerFloor[fl].size;
+
+  if (cleaned % 2 === 1 || (Math.random() < 0.4 && cleaned > 0)) {
+    // Challenge if available
+    if (!challengeDone[fl] && cleaned === Math.floor(totalItems(fl)/2)) {
+      showChallenge(fl);
+      return;
+    }
+  }
+
+  showQuiz(fl);
+}
+
+function showChallenge_locked(fl) {
+  const msg = document.getElementById('challengeModal');
+  document.getElementById('chalIcon').textContent = '🔒';
+  document.getElementById('chalTitle').textContent = 'Piso bloqueado';
+  document.getElementById('chalDesc').textContent = `Debes limpiar el piso ${fl-1} primero para poder subir aquí.`;
+  document.getElementById('chalProgressWrap').style.display = 'none';
+  const btns = document.getElementById('chalBtns');
+  btns.innerHTML = `<button class="btn btn-blue" onclick="closeModal('challengeModal')">Entendido 👍</button>`;
+  showModal('challengeModal');
+}
+
+// ===================== QUIZ =====================
+function showQuiz(fl) {
+  const quizPool = floorData[fl].quiz;
+  const q = quizPool[Math.floor(Math.random()*quizPool.length)];
+  document.getElementById('quizIcon').textContent = q.icon;
+  document.getElementById('quizTitle').textContent = '¡Pregunta de limpieza!';
+  document.getElementById('quizQ').textContent = q.q;
+  document.getElementById('quizFeedback').textContent = '';
+  const optsEl = document.getElementById('quizOptions');
+  optsEl.innerHTML = '';
+  q.opts.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'quiz-opt';
+    btn.textContent = opt;
+    btn.onclick = () => handleQuizAnswer(i, q.ans, btn, optsEl);
+    optsEl.appendChild(btn);
+  });
+  showModal('quizModal');
+}
+
+function handleQuizAnswer(chosen, correct, btn, optsEl) {
+  const allBtns = optsEl.querySelectorAll('.quiz-opt');
+  allBtns.forEach(b => b.style.pointerEvents='none');
+
+  const feedback = document.getElementById('quizFeedback');
+  if (chosen === correct) {
+    btn.classList.add('correct');
+    score += 20;
+    feedback.textContent = '✅ ¡Correcto! +20 puntos';
+    feedback.style.color = '#2e7d32';
+    updateHUD();
+    setTimeout(() => {
+      closeModal('quizModal');
+      cleanItem(pendingDirtId, pendingDirtFloor);
+    }, 1200);
+  } else {
+    btn.classList.add('wrong');
+    allBtns[correct].classList.add('correct');
+    feedback.textContent = '❌ Casi... ¡Inténtalo otra vez!';
+    feedback.style.color = '#c62828';
+    setTimeout(() => {
+      closeModal('quizModal');
+      // Still let them try to click again
+    }, 1500);
+  }
+}
+
+// ===================== CHALLENGE =====================
+function showChallenge(fl) {
+  const c = floorData[fl].challenges[0];
+  document.getElementById('chalIcon').textContent = c.icon;
+  document.getElementById('chalTitle').textContent = c.title;
+  document.getElementById('chalDesc').textContent = c.desc;
+  document.getElementById('chalProgressWrap').style.display = 'none';
+  const btns = document.getElementById('chalBtns');
+  btns.innerHTML = '';
+  c.opts.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'btn ' + ['btn-green','btn-blue','btn-orange','btn-purple'][i%4];
+    btn.textContent = opt;
+    btn.onclick = () => handleChallengeAnswer(i, c, btns);
+    btns.appendChild(btn);
+  });
+  showModal('challengeModal');
+}
+
+function handleChallengeAnswer(chosen, c, btnsEl) {
+  const allBtns = btnsEl.querySelectorAll('.btn');
+  allBtns.forEach(b=>b.disabled=true);
+  if (chosen === c.correctIdx) {
+    score += c.pts;
+    challengeDone[pendingDirtFloor] = true;
+    updateHUD();
+    document.getElementById('chalDesc').textContent = '🎉 ' + c.successMsg + ' +' + c.pts + ' puntos!';
+    setTimeout(()=>{
+      closeModal('challengeModal');
+      cleanItem(pendingDirtId, pendingDirtFloor);
+    }, 1600);
+  } else {
+    document.getElementById('chalDesc').textContent = '🤔 No es esa opción... ¡Mira bien y vuelve a intentarlo!';
+    setTimeout(()=>{
+      allBtns.forEach(b=>b.disabled=false);
+    }, 1200);
+  }
+}
+
+// ===================== CLEAN ITEM =====================
+function cleanItem(itemId, fl) {
+  const el = document.getElementById(itemId);
+  if (!el || el.classList.contains('cleaned')) return;
+
+  const rect = el.getBoundingClientRect();
+  spawnSparkle(rect.left + rect.width/2, rect.top + rect.height/2);
+
+  el.classList.add('cleaned');
+  score += 10;
+  const key = itemId.split('_')[1];
+  cleanedPerFloor[fl].add(key);
+  updateHUD();
+
+  // Check floor complete
+  if (cleanedPerFloor[fl].size >= totalItems(fl)) {
+    setTimeout(()=>showFloorClear(fl), 600);
+  }
+}
+
+// ===================== FLOOR CLEAR =====================
+function showFloorClear(fl) {
+  launchConfetti();
+  document.getElementById('fcIcon').textContent = floorData[fl].icon;
+  document.getElementById('fcTitle').textContent = `¡Piso ${fl} completado!`;
+  document.getElementById('fcMsg').textContent = floorData[fl].clearMsg;
+
+  // Stars per floor
+  const pct = score / (totalAllItems() * 30);
+  const starsN = pct > 0.7 ? '⭐⭐⭐' : pct > 0.4 ? '⭐⭐☆' : '⭐☆☆';
+  document.getElementById('fcStars').textContent = starsN;
+  document.getElementById('check'+fl).style.display = 'block';
+
+  const btn = document.getElementById('fcBtn');
+  if (fl >= 3) {
+    btn.textContent = '🏆 Ver resultado final';
+    btn.onclick = showWin;
+  } else {
+    btn.textContent = `Subir al Piso ${fl+1} ⬆️`;
+    btn.onclick = () => nextFloor(fl);
+  }
+
+  showModal('floorClearModal');
+}
+
+function nextFloor(fl) {
+  fl = fl || currentFloor;
+  closeModal('floorClearModal');
+  if (fl < 3) {
+    floorsUnlocked = fl + 1;
+    const lock = document.getElementById('lock'+(fl+1));
+    if (lock) lock.style.display = 'none';
+    document.getElementById('tab'+(fl+1)).disabled = false;
+    setTimeout(()=>jumpToFloor(fl+1), 300);
+  }
+}
+
+function showWin() {
+  closeModal('floorClearModal');
+  const pct = totalCleaned() / totalAllItems();
+  const stars = pct >= 1 ? '⭐⭐⭐' : pct >= 0.7 ? '⭐⭐☆' : '⭐☆☆';
+  document.getElementById('winStars').textContent = stars;
+  document.getElementById('winMsg').textContent =
+    `Limpiaste toda la casa y ganaste ${score} puntos. ¡Eres un campeón de la limpieza! 🏆`;
+  launchConfetti();
+  showModal('gameWinModal');
+}
+
+// ===================== RESTART =====================
+function restartGame() {
+  score = 0;
+  currentFloor = 1;
+  floorsUnlocked = 1;
+  cleanedPerFloor = {1:new Set(),2:new Set(),3:new Set()};
+  challengeDone = {1:false,2:false,3:false};
+
+  // Reset dirt items
+  document.querySelectorAll('.dirt-item').forEach(el=>{
+    el.classList.remove('cleaned');
+    el.style.opacity='1';
+    el.style.pointerEvents='auto';
+  });
+
+  // Locks
+  [2,3].forEach(f=>{
+    const l = document.getElementById('lock'+f);
+    if(l) l.style.display='flex';
+    document.getElementById('tab'+f).disabled=true;
+    document.getElementById('check'+f).style.display='none';
+  });
+  document.getElementById('check1').style.display='none';
+
+  closeModal('gameWinModal');
+  updateHUD();
+  jumpToFloor(1);
+  setTimeout(()=>showModal('welcomeModal'),200);
+}
+
+// ===================== INIT =====================
+updateHUD();
+jumpToFloor(1);
+</script>
+</body>
+</html>
